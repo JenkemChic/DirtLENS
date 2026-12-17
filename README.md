@@ -1,43 +1,33 @@
+![DirtLENS logo](https://github.com/JenkemChic/DirtLENS/raw/refs/heads/master/logo.png)
+
 # DirtLENS · PRTYP 3
 
-One Raspberry Pi camera session drives the utility LCD, an MPV stream, or both. This branch consolidates saved Pi source and subsequent changes. Verify on the utility before replacing a working installation.
+I created DirtLENS to make soil color easier to document during archaeological fieldwork. I started with a borescope inside a light chamber so I could examine soil and geological materials under consistent illumination. That first design evolved into a handheld utility with its own camera, lighting, and display.
 
-## Controls
+For PRTYP 3, I focused on a problem I encounter when recording a soil profile. A single area of an excavation wall can contain both the dominant soil color and a distinct second color. An average can fall somewhere between the two and describe neither. DirtLENS now marks where each reading comes from and displays both Munsell estimates alongside the soil image.
 
-- Tap to illuminate the RGBW ring for 10 seconds at 128/255. Sampling starts after a half-second settling period.
-- Hold for 1 to under 3 seconds and release during sampling to freeze the last displayed frame and send one reading. Repeat to resume. A tap starts a new illuminated sample.
-- Hold for 3 seconds to open the shutdown prompt. Release and tap to confirm or wait 10 seconds to cancel.
+## Key Features
 
-The N badge and North Wall text are placeholders. The table contains 107 estimated sRGB references across four hue families. Validate with physical chips before relying on the readings.
+- **Two-color sampling.** OpenCV places a sampling circle inside the dominant color region. A second circle appears when another region is large enough and visually distinct. The first reading stays visible alongside the second.
+- **Munsell readout.** A black sidebar pairs each color swatch with its Munsell hue, value, and chroma. I reviewed the labels against the printed charts and expanded the reference table to 107 colors across 10YR, 7.5YR, 5YR, and 2.5YR.
+- **Background filtering.** During tests with the Munsell book, white space between chips sometimes registered as a second soil color. DirtLENS now filters out near-neutral backgrounds, deep black, and colors too far from the reference table, including saturated blue.
+- **Controlled illumination.** The white channel of the RGBW ring runs at half brightness for a ten-second sampling window. Fixed exposure, gain, white balance, and color correction keep the camera settings consistent as different materials enter the frame.
+- **HOLD.** The display freezes the image, sampling circles, swatches, and Munsell labels together. A black-and-white badge inspired by an archaeological north arrow appears in the upper right. It currently marks **North Wall** as a placeholder. Automatic wall direction is still in development.
+- **Bluetooth field notes.** Each HOLD can send a timestamped text record with the wall label and available Munsell readings. I received a printout on a Linux desktop and paired an Android phone. Phone delivery is still being tested.
+- **Onboard and remote viewing.** The LCD and a remote MPV window can display the same camera feed simultaneously. The display uses the newest complete frame to reduce lag as the utility moves across a surface.
 
-## Run on the utility
+## Hardware Highlights
 
-Use the existing Raspberry Pi OS installation with SPI and camera enabled, rpicam-vid, v4l2-ctl, Python 3, NumPy, OpenCV, Pillow 9.1+, gpiozero, spidev and rpi_ws281x. The fixed settings assume an OV5647, focus control on /dev/v4l-subdev1, a button on BCM16 and 12 SK6812 GRBW LEDs on BCM18. The display adapter leaves BCM18 to the ring and assumes the existing independent backlight.
+The custom chassis is part of the measuring system. It fixes the camera, light ring, and sample opening in relation to one another and shields the viewing area from ambient light.
 
-From the checkout, run only one camera process. Stop any existing DirtLENS camera service first. Use the trusted Waveshare Python directory containing lib/LCD_2inch.py. Put the original logo.png beside main.py if available. Otherwise the startup screen uses a text title.
+- A Raspberry Pi Zero 2 W runs the Python application and handles Bluetooth communication.
+- A ribbon-connected OV5647 camera with motorized focus looks down the chamber.
+- A 12-pixel RGBW ring illuminates the sample through the reflective chamber.
+- A 2-inch, 320 × 240 color LCD replaces the earlier round display, leaving room for two swatches beside the live image.
+- The utility starts automatically at power-up. One physical button controls illumination, HOLD, and a shutdown prompt that requires confirmation. This replaces the earlier three-click shutdown control.
 
-```sh
-sudo env DIRTLENS_LCD_PATH="$HOME/LCD_Module_RPI_code/RaspberryPi/python" /usr/bin/python3 main.py --view lcd
-```
+## Field Use
 
-For boot, the supplied units assume the seven Python files are in /opt/dirtlens and the driver is in /opt/LCD_Module_RPI_code/RaspberryPi/python. Use a systemd Environment override for DIRTLENS_LCD_PATH if needed. Back up existing units before installing replacements. After testing, install dirtlens.service in /etc/systemd/system, reload systemd and enable the unit.
+On an excavation wall, a brown soil matrix may contain a lighter patch or a reddish mottle. With PRTYP 3, I can hold the reading, move the utility away from the wall, and still see which part of the profile produced each color estimate. The onboard display works independently of a phone, computer, or network connection.
 
-For a manual dual session from the workstation with the boot service stopped, set PI_HOST to the SSH destination. This assumes the same /opt paths and noninteractive sudo. Use --view mpv for streaming alone.
-
-```sh
-ssh -T "$PI_HOST" 'sudo -n /usr/bin/python3 /opt/dirtlens/main.py --view dual' |
-  mpv --input-terminal=no --profile=low-latency --demuxer=lavf --demuxer-lavf-format=mjpeg --cache=no -
-```
-
-## Optional Bluetooth output
-
-Pair through BlueZ. Keep local Bluetooth addresses outside the repository.
-
-- Linux desktop uses RFCOMM channel 11. Set DIRTLENS_PI and DIRTLENS_DESKTOP to the adapter addresses in /etc/dirtlens-bluetooth.conf, one assignment per line. Install and start dirtlens-bluetooth.service on the Pi. On the paired desktop, keep desktop.py and readout.py together and run `python3 desktop.py listen --pi PI_ADDRESS --desktop DESKTOP_ADDRESS`.
-- Android test uses Bluetooth Classic channel 7 and python3-gi. With dirtlens.service running, run `sudo /usr/bin/python3 -u phone.py --pi PI_ADDRESS --phone PHONE_ADDRESS` on the Pi. Connect Serial Bluetooth Terminal before taking a new HOLD. The test follows the service journal until Ctrl+C.
-
-## Maintenance
-
-Edit main.py for camera and display, controls.py for input and timing, sampler.py for detection and screen layout, colors.py for references, and readout.py for message formatting. The optional receivers are desktop.py and phone.py. No patch installers run at startup.
-
-Run `python3 tests/check.py` from the checkout for a hardware-free smoke test. It checks synthetic inputs and simulated controls. It never calls poweroff.
+I used a gray reference inside the chamber to adjust white balance. The next step is to check the estimated readings against physical Munsell chips under the current lighting, especially where neighboring hues are difficult to distinguish. The results depend on the geometry and lighting of this particular prototype.
