@@ -1,0 +1,15 @@
+[Unit]
+Description=DirtLENS desktop Bluetooth readings
+Wants=bluetooth.service
+After=bluetooth.service
+
+[Service]
+RuntimeDirectory=dirtlens-bluetooth
+RuntimeDirectoryMode=0700
+EnvironmentFile=/etc/dirtlens-bluetooth.conf
+ExecStart=/usr/bin/python3 -u /opt/dirtlens/desktop.py serve
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

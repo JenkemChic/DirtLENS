@@ -1,0 +1,12 @@
+[Unit]
+Description=DirtLENS PRTYP 3
+After=local-fs.target
+
+[Service]
+WorkingDirectory=/opt/dirtlens
+ExecStart=/usr/bin/python3 -u /opt/dirtlens/main.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

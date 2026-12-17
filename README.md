@@ -1,23 +1,43 @@
-![Logo](./logo.png)
+# DirtLENS · PRTYP 3
 
-DirtLENS was created to enhance data collection in soil science and field-based research. Early on, I developed a light-chambered borescope to improve accuracy in analyzing soil and geological materials. That foundation evolved into a compact utility that identifies surface colors in real time and overlays them with GPS-based cardinal direction data—optimized for use in remote, outdoor environments.
+One Raspberry Pi camera session drives the utility LCD, an MPV stream, or both. This branch consolidates saved Pi source and subsequent changes. Verify on the utility before replacing a working installation.
 
-The system runs on a compact single-board computer housed in a cylindrical, flashlight-like chamber. A ribbon-connected camera sits at the top, with internal LED lighting for consistent illumination and a round display mounted on the back for real-time feedback.
+## Controls
 
-Key Features
-- Detects and displays surface color in real time using OpenCV.
-- Overlays GPS-based cardinal direction (e.g., “NW Wall”) with a custom `gps_helper`.
-- 3-click top-corner shutdown mechanism for quick field control.
-- Modular architecture for easy expansion (`circle_color_detector`).
-- Designed for embedded setups with a compact camera chamber and onboard display.
+- Tap to illuminate the RGBW ring for 10 seconds at 128/255. Sampling starts after a half-second settling period.
+- Hold for 1 to under 3 seconds and release during sampling to freeze the last displayed frame and send one reading. Repeat to resume. A tap starts a new illuminated sample.
+- Hold for 3 seconds to open the shutdown prompt. Release and tap to confirm or wait 10 seconds to cancel.
 
-Hardware Highlights
-- Lightweight single-board computer runs the Python utility.
-- Ribbon camera module installed inside a sealed chamber.
-- LED lighting integrated to maintain consistent conditions.
-- Round display provides immediate visual output from the utility.
+The N badge and North Wall text are placeholders. The table contains 107 estimated sRGB references across four hue families. Validate with physical chips before relying on the readings.
 
+## Run on the utility
 
+Use the existing Raspberry Pi OS installation with SPI and camera enabled, rpicam-vid, v4l2-ctl, Python 3, NumPy, OpenCV, Pillow 9.1+, gpiozero, spidev and rpi_ws281x. The fixed settings assume an OV5647, focus control on /dev/v4l-subdev1, a button on BCM16 and 12 SK6812 GRBW LEDs on BCM18. The display adapter leaves BCM18 to the ring and assumes the existing independent backlight.
 
-Field Use:
-Ideal for archaeology, soil science, and other environmental research, DirtLENS helps document surface pigments and environmental data accurately in off-grid or low-connectivity
+From the checkout, run only one camera process. Stop any existing DirtLENS camera service first. Use the trusted Waveshare Python directory containing lib/LCD_2inch.py. Put the original logo.png beside main.py if available. Otherwise the startup screen uses a text title.
+
+```sh
+sudo env DIRTLENS_LCD_PATH="$HOME/LCD_Module_RPI_code/RaspberryPi/python" /usr/bin/python3 main.py --view lcd
+```
+
+For boot, the supplied units assume the seven Python files are in /opt/dirtlens and the driver is in /opt/LCD_Module_RPI_code/RaspberryPi/python. Use a systemd Environment override for DIRTLENS_LCD_PATH if needed. Back up existing units before installing replacements. After testing, install dirtlens.service in /etc/systemd/system, reload systemd and enable the unit.
+
+For a manual dual session from the workstation with the boot service stopped, set PI_HOST to the SSH destination. This assumes the same /opt paths and noninteractive sudo. Use --view mpv for streaming alone.
+
+```sh
+ssh -T "$PI_HOST" 'sudo -n /usr/bin/python3 /opt/dirtlens/main.py --view dual' |
+  mpv --input-terminal=no --profile=low-latency --demuxer=lavf --demuxer-lavf-format=mjpeg --cache=no -
+```
+
+## Optional Bluetooth output
+
+Pair through BlueZ. Keep local Bluetooth addresses outside the repository.
+
+- Linux desktop uses RFCOMM channel 11. Set DIRTLENS_PI and DIRTLENS_DESKTOP to the adapter addresses in /etc/dirtlens-bluetooth.conf, one assignment per line. Install and start dirtlens-bluetooth.service on the Pi. On the paired desktop, keep desktop.py and readout.py together and run `python3 desktop.py listen --pi PI_ADDRESS --desktop DESKTOP_ADDRESS`.
+- Android test uses Bluetooth Classic channel 7 and python3-gi. With dirtlens.service running, run `sudo /usr/bin/python3 -u phone.py --pi PI_ADDRESS --phone PHONE_ADDRESS` on the Pi. Connect Serial Bluetooth Terminal before taking a new HOLD. The test follows the service journal until Ctrl+C.
+
+## Maintenance
+
+Edit main.py for camera and display, controls.py for input and timing, sampler.py for detection and screen layout, colors.py for references, and readout.py for message formatting. The optional receivers are desktop.py and phone.py. No patch installers run at startup.
+
+Run `python3 tests/check.py` from the checkout for a hardware-free smoke test. It checks synthetic inputs and simulated controls. It never calls poweroff.
